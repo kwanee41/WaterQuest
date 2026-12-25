@@ -25,10 +25,12 @@ jobs:
 
       - name: Build APK
         run: |
-          cd source/WaterQuestAndroid
+          PROJECT_DIR=$(dirname $(find source -name "settings.gradle*" | head -n 1))
+          echo "Found project at: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
           gradle assembleDebug
 
       - uses: actions/upload-artifact@v7
         with:
           name: WaterQuest-APK
-          path: source/WaterQuestAndroid/app/build/outputs/apk/debug/app-debug.apk
+          path: source/**/app/build/outputs/apk/debug/app-debug.apk
