@@ -28,7 +28,18 @@ jobs:
           PROJECT_DIR=$(dirname $(find source -name "settings.gradle*" | head -n 1))
           echo "Found project at: $PROJECT_DIR"
           cd "$PROJECT_DIR"
-          gradle assembleDebug
+          
+          cat << 'EOF' > fix_jvm.gradle
+          allprojects {
+              tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                  kotlinOptions {
+                      jvmTarget = "1.8"
+                  }
+              }
+          }
+          EOF
+          
+          gradle assembleDebug --init-script fix_jvm.gradle
 
       - uses: actions/upload-artifact@v7
         with:
