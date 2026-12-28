@@ -27,6 +27,9 @@ jobs:
         run: |
           PROJECT_DIR=$(dirname $(find source -name "settings.gradle*" | head -n 1))
           echo "Found project at: $PROJECT_DIR"
+                    mkdir -p "$PROJECT_DIR/app/src/main/java/com/waterquest/app"
+          cp updates/app/src/main/java/com/waterquest/app/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/waterquest/app/MainActivity.kt"
+          cp updates/app/src/main/java/com/waterquest/app/ReminderWorker.kt "$PROJECT_DIR/app/src/main/java/com/waterquest/app/ReminderWorker.kt"
           cd "$PROJECT_DIR"
           
           # Заменяем ComponentActivity на стандартный android.app.Activity
