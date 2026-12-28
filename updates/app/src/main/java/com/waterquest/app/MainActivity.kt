@@ -78,7 +78,7 @@ class MainActivity : Activity() {
         val today = todayKey()
         if (prefs.getString("day_key", "") != today) {
             val oldKey = prefs.getString("day_key", "")
-            if (oldKey.isNotBlank()) prefs.edit().putInt("history_$oldKey", prefs.getInt("drank", 0)).apply()
+            if (!oldKey.isNullOrBlank()) prefs.edit().putInt("history_$oldKey", prefs.getInt("drank", 0)).apply()
             prefs.edit().putString("day_key", today).putInt("drank", 0)
                 .putString("entries", "[]").apply()
             drank = 0
