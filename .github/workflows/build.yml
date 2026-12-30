@@ -59,47 +59,51 @@ jobs:
 
           main = Path(os.environ["MAIN"])
           manifest = main / "AndroidManifest.xml"
-
           content = manifest.read_text(encoding="utf-8")
 
           content = re.sub(
-              r'android:icon="[^"]+"',
+              r'android:icon\s*=\s*"[^"]*"',
               'android:icon="@drawable/app_icon"',
               content
           )
 
           content = re.sub(
-              r'android:roundIcon="[^"]+"',
+              r'android:roundIcon\s*=\s*"[^"]*"',
               'android:roundIcon="@drawable/app_icon"',
               content
           )
 
-          if 'android:icon="@drawable/app_icon"' not in content:
-              raise SystemExit("ERROR: Could not configure app icon")
+          app_tag = re.search(r'<application\b[^>]*>', content)
 
+          if not app_tag:
+              raise SystemExit("ERROR: application tag not found")
+
+          tag = app_tag.group(0)
+
+          if 'android:icon=' not in tag:
+              tag = tag[:-1] + ' android:icon="@drawable/app_icon">'
+          if 'android:roundIcon=' not in tag:
+              tag = tag[:-1] + ' android:roundIcon="@drawable/app_icon">'
+
+          content = content[:app_tag.start()] + tag + content[app_tag.end():]
           manifest.write_text(content, encoding="utf-8")
+
+          print("Launcher icon configured successfully")
 
           activity = main / "java/com/waterquest/app/MainActivity.kt"
           code = activity.read_text(encoding="utf-8")
-
           code = code.replace(
               "import androidx.activity.ComponentActivity",
               "import android.app.Activity"
           )
-
           code = code.replace(
               "class MainActivity : ComponentActivity()",
               "class MainActivity : Activity()"
           )
-
           activity.write_text(code, encoding="utf-8")
-
-          print("Launcher icon configured successfully")
           PY
 
-          cd "$PROJECT_DIR"
-
-          cat << 'EOF2' > fix_jvm.gradle
+          cat << 'EOF2' > "$PROJECT_DIR/fix_jvm.gradle"
           allprojects {
               tasks.configureEach { task ->
                   if (task.class.name.contains("KotlinCompile")) {
@@ -111,6 +115,7 @@ jobs:
           }
           EOF2
 
+          cd "$PROJECT_DIR"
           gradle assembleDebug --init-script fix_jvm.gradle
 
       - uses: actions/upload-artifact@v7
