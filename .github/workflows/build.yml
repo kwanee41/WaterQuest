@@ -22,16 +22,19 @@ jobs:
       - name: Extract project
         run: |
           mkdir -p source
-          unzip -o *.zip -d source
-          echo "FILES IN ROOT:"
-          ls -la
-          echo "FILES IN UPDATES:"
-          find updates -maxdepth 5 -type f || true
+          unzip -o WaterQuestAndroid_GitHubBuild.zip -d source
+          echo "Checking updates:"
+          find updates -maxdepth 6 -type f
 
       - name: Fix Activity inheritance & Build APK
         run: |
-          PROJECT_DIR=$(dirname $(find source -name "settings.gradle*" | head -n 1))
+          PROJECT_DIR=$(dirname "$(find source -name "settings.gradle*" | head -n 1)")
           echo "Found project at: $PROJECT_DIR"
+
+          if [ -z "$PROJECT_DIR" ] || [ ! -d "$PROJECT_DIR/app" ]; then
+            echo "ERROR: Android project not found in ZIP"
+            exit 1
+          fi
 
           mkdir -p "$PROJECT_DIR/app/src/main/res/drawable"
           cp updates/app/src/main/res/drawable/water_mascot.png "$PROJECT_DIR/app/src/main/res/drawable/water_mascot.png"
