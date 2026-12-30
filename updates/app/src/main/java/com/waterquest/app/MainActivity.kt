@@ -80,45 +80,277 @@ class MainActivity : ComponentActivity() {
         } else if (!prefs.contains("date")) prefs.edit().putString("date", today).apply()
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun buildUi() {
+        window.statusBarColor = bgColor
+        window.navigationBarColor = bgColor
+        window.decorView.systemUiVisibility = 0
+
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 22, 28, 26)
+            setPadding(dp(18), dp(18), dp(18), dp(22))
             setBackgroundColor(bgColor)
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(root) }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, dp(8), 0, dp(12))
+            addView(root)
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val menu = Button(this).apply {
-            text = "☰"; textSize = 23f; setTextColor(0xFFBDEEFF.toInt())
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            text = "☰"
+            textSize = 24f
+            setTextColor(0xFFBDEEFF.toInt())
+            background = roundedBg(0xFF1A2B4A.toInt(), dp(15))
+            setPadding(0, 0, 0, 0)
             setOnClickListener { showMenu(this) }
         }
-        header.addView(menu, LinearLayout.LayoutParams(54, 54))
-        val title = TextView(this).apply {
-            text = "WATER QUEST"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF65D9EE.toInt())
+        header.addView(menu, LinearLayout.LayoutParams(dp(52), dp(48)))
+        val titleBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
         }
-        header.addView(title)
+        titleBox.addView(TextView(this).apply {
+            text = "WATER QUEST"
+            textSize = 21f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF65D9EE.toInt())
+        })
+        titleBox.addView(TextView(this).apply {
+            text = "ТВОЁ ВОДНОЕ ПРИКЛЮЧЕНИЕ"
+            textSize = 9f
+            letterSpacing = .12f
+            setTextColor(0xFF9EB4D0.toInt())
+        })
+        header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(TextView(this).apply {
+            text = "◉"
+            textSize = 22f
+            setTextColor(0xFF8ADFFF.toInt())
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                Toast.makeText(this@MainActivity, "Звуковые эффекты скоро появятся", Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(dp(42), dp(48)))
         root.addView(header)
-        addText("💧 Прокачай водный баланс!", 18f)
-        addText("Капля с шарфом — твой спутник в путешествии.", 12f, 0xFFA9BBD6.toInt())
-        amountText = addText("", 27f)
-        goalText = addText("", 14f, 0xFFA9BBD6.toInt())
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
-        root.addView(progress, LinearLayout.LayoutParams(-1, 16).apply { topMargin = 8; bottomMargin = 12 })
-        addButton("+ 150 мл") { addWater(150) }
-        addButton("+ 250 мл") { addWater(250) }
+        root.addView(space(12))
+
+        val hero = card()
+        hero.orientation = LinearLayout.HORIZONTAL
+        hero.gravity = Gravity.CENTER_VERTICAL
+        hero.addView(DropMascot(), LinearLayout.LayoutParams(dp(100), dp(116)))
+        val heroText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        heroText.addView(TextView(this).apply {
+            text = "Привет, путешественник!"
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFF2F7FF.toInt())
+        })
+        heroText.addView(TextView(this).apply {
+            text = "Каждый глоток приближает тебя к цели. Продолжим?"
+            textSize = 12f
+            setTextColor(0xFFA9BBD6.toInt())
+        })
+        hero.addView(heroText, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(hero)
+        root.addView(space(12))
+
+        val waterCard = card()
+        waterCard.addView(TextView(this).apply {
+            text = "ТВОЙ ВОДНЫЙ ПРОГРЕСС"
+            textSize = 12f
+            letterSpacing = .08f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF8ADFFF.toInt())
+        })
+        amountText = TextView(this).apply {
+            textSize = 27f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFF2F7FF.toInt())
+            setPadding(0, dp(8), 0, 0)
+        }
+        waterCard.addView(amountText)
+        goalText = TextView(this).apply {
+            textSize = 13f
+            setTextColor(0xFFA9BBD6.toInt())
+        }
+        waterCard.addView(goalText)
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFF36C8F4.toInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF263A5B.toInt())
+        }
+        waterCard.addView(progress, LinearLayout.LayoutParams(-1, dp(12)).apply {
+            topMargin = dp(12); bottomMargin = dp(5)
+        })
+        waterCard.addView(TextView(this).apply {
+            text = "Добавляй воду и получай опыт (XP)"
+            textSize = 11f
+            setTextColor(0xFF9EB4D0.toInt())
+        })
+        root.addView(waterCard)
+        root.addView(space(10))
+
+        addButton("＋  Добавить 150 мл") { addWater(150) }
+        addButton("＋  Добавить 250 мл") { addWater(250) }
         addButton("Другая сумма воды") { customWater() }
-        status = addText("", 14f, 0xFFFFD36A.toInt())
-        levelText = addText("", 19f)
+
+        root.addView(space(8))
+        val pillCard = card()
+        pillCard.orientation = LinearLayout.HORIZONTAL
+        pillCard.gravity = Gravity.CENTER_VERTICAL
+        val pillInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        pillInfo.addView(TextView(this).apply {
+            text = "💊  Таблетки"
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFF2F7FF.toInt())
+        })
+        pillInfo.addView(TextView(this).apply {
+            text = "Отдельный учёт, не смешивается с водой"
+            textSize = 11f
+            setTextColor(0xFFA9BBD6.toInt())
+        })
+        pillCard.addView(pillInfo, LinearLayout.LayoutParams(0, -2, 1f))
+        val pillBtn = actionButton("Добавить") { addPillRecord() }
+        pillCard.addView(pillBtn, LinearLayout.LayoutParams(dp(104), dp(44)))
+        root.addView(pillCard)
+        root.addView(space(10))
+
+        status = TextView(this).apply {
+            textSize = 13f
+            setTextColor(0xFFFFD36A.toInt())
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        root.addView(status)
+        levelText = TextView(this).apply {
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF8ADFFF.toInt())
+            setPadding(dp(4), dp(4), dp(4), dp(8))
+        }
+        root.addView(levelText)
+
+        val questCard = card()
+        questCard.addView(TextView(this).apply {
+            text = "⚡ ЕЖЕДНЕВНОЕ ЗАДАНИЕ"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF8ADFFF.toInt())
+        })
+        questCard.addView(TextView(this).apply {
+            text = "Выпей 2 л воды"
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFF2F7FF.toInt())
+            setPadding(0, dp(6), 0, dp(2))
+        })
+        questCard.addView(TextView(this).apply {
+            text = "Награда: +50 XP · Прогресс: ${drank.coerceAtMost(2000)} / 2000 мл"
+            textSize = 11f
+            setTextColor(0xFFA9BBD6.toInt())
+        })
+        root.addView(questCard)
+        root.addView(space(12))
+
+        root.addView(TextView(this).apply {
+            text = "СТАТИСТИКА ЗА НЕДЕЛЮ"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF8ADFFF.toInt())
+        })
         historyChart = WeekChart()
-        addText("📊 Последние 7 дней", 18f)
-        root.addView(historyChart, LinearLayout.LayoutParams(-1, 190).apply { topMargin = 6; bottomMargin = 12 })
-        addText("Таблетки не смешиваются с водой и учитываются отдельно. Отмечай только приём по назначению.", 12f, 0xFFA9BBD6.toInt())
-        addText("Чтобы открыть таблетки, нажми ☰ → Отметить таблетку.", 12f, 0xFFA9BBD6.toInt())
+        root.addView(historyChart, LinearLayout.LayoutParams(-1, dp(175)).apply { topMargin = dp(6) })
+        root.addView(space(12))
+
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = roundedBg(0xFF192A48.toInt(), dp(18))
+            setPadding(dp(4), dp(6), dp(4), dp(6))
+        }
+        val navItems = listOf(
+            "⌂\nГлавная" to { Toast.makeText(this, "Ты на главной", Toast.LENGTH_SHORT).show() },
+            "▥\nСтатистика" to { showStats() },
+            "⚡\nЗадания" to { android.app.AlertDialog.Builder(this).setTitle("Задания").setMessage("Выпей 2 л воды за день и получи +50 XP. Текущий прогресс: ${drank.coerceAtMost(2000)} / 2000 мл.").setPositiveButton("Понятно", null).show() },
+            "☺\nПрофиль" to { android.app.AlertDialog.Builder(this).setTitle("Профиль").setMessage("Уровень: ${levelFor(prefs.getInt("xp", 0))}\nОпыт: ${prefs.getInt("xp", 0)} XP\nВода сегодня: $drank мл\nЗаписи о таблетках: $pills").setPositiveButton("Закрыть", null).show() }
+        )
+        navItems.forEach { (label, action) ->
+            val item = TextView(this).apply {
+                text = label
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(0xFFBDEEFF.toInt())
+                setPadding(dp(3), dp(5), dp(3), dp(5))
+                setOnClickListener { action() }
+            }
+            nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        root.addView(nav)
         setContentView(scroll)
     }
 
+    private fun space(height: Int): View = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, dp(height))
+    }
+
+    private fun roundedBg(color: Int, radius: Int): android.graphics.drawable.GradientDrawable =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+        }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(15), dp(13), dp(15), dp(13))
+        background = roundedBg(0xFF1A2B49.toInt(), dp(18))
+    }
+
+    private fun actionButton(label: String, action: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(0xFF06172D.toInt())
+        background = roundedBg(0xFF43C8F2.toInt(), dp(14))
+        setOnClickListener { action() }
+    }
+
+    private inner class DropMascot : View(this@MainActivity) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cx = width / 2f
+            val cy = height / 2f
+            p.color = 0xFF48C9F2.toInt()
+            val path = android.graphics.Path().apply {
+                moveTo(cx, cy - height * .39f)
+                cubicTo(cx - width * .10f, cy - height * .13f, cx - width * .35f, cy + height * .06f, cx - width * .27f, cy + height * .28f)
+                cubicTo(cx - width * .18f, cy + height * .52f, cx + width * .18f, cy + height * .52f, cx + width * .27f, cy + height * .28f)
+                cubicTo(cx + width * .35f, cy + height * .06f, cx + width * .10f, cy - height * .13f, cx, cy - height * .39f)
+                close()
+            }
+            canvas.drawPath(path, p)
+            p.color = 0xFF087BAF.toInt()
+            canvas.drawOval(cx - width * .23f, cy + height * .12f, cx + width * .23f, cy + height * .29f, p)
+            p.color = 0xFF09233D.toInt()
+            canvas.drawCircle(cx - width * .09f, cy + height * .02f, dp(3).toFloat(), p)
+            canvas.drawCircle(cx + width * .09f, cy + height * .02f, dp(3).toFloat(), p)
+            p.color = 0xFFFFD36A.toInt()
+            canvas.drawRoundRect(cx - width * .28f, cy + height * .20f, cx + width * .28f, cy + height * .28f, dp(5).toFloat(), dp(5).toFloat(), p)
+            p.color = 0xFFFFFFFF.toInt()
+            canvas.drawCircle(cx - width * .11f, cy - height * .17f, dp(4).toFloat(), p)
+        }
+    }
     private fun addText(value: String, size: Float, color: Int = 0xFFF2F7FF.toInt()): TextView {
         val t = TextView(this).apply { text = value; textSize = size; setTextColor(color); setPadding(0, 7, 0, 7) }
         root.addView(t)
@@ -126,8 +358,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun addButton(label: String, action: () -> Unit) {
-        val b = Button(this).apply { text = label; setOnClickListener { action() } }
-        root.addView(b, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 6 })
+        val b = actionButton(label, action)
+        b.setPadding(dp(12), dp(13), dp(12), dp(13))
+        root.addView(b, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private fun showMenu(anchor: View) {
