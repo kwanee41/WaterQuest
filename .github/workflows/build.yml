@@ -47,8 +47,15 @@ jobs:
           cp updates/app/src/main/java/com/waterquest/app/MainActivity.kt "$MAIN/java/com/waterquest/app/MainActivity.kt"
           cp updates/app/src/main/java/com/waterquest/app/ReminderWorker.kt "$MAIN/java/com/waterquest/app/ReminderWorker.kt"
 
-          sed -i 's/android:icon="@drawable/water_mascot"/android:icon="@drawable/app_icon"/' "$MAIN/AndroidManifest.xml"
-          sed -i 's/android:roundIcon="@drawable/water_mascot"/android:roundIcon="@drawable/app_icon"/' "$MAIN/AndroidManifest.xml"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("source/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text(encoding="utf-8")
+          content = content.replace('android:icon="@drawable/water_mascot"', 'android:icon="@drawable/app_icon"')
+          content = content.replace('android:roundIcon="@drawable/water_mascot"', 'android:roundIcon="@drawable/app_icon"')
+          manifest.write_text(content, encoding="utf-8")
+          PY
 
           cd "$PROJECT_DIR"
 
