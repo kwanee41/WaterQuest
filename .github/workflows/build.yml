@@ -32,6 +32,7 @@ jobs:
           cp updates/app/src/main/java/com/waterquest/app/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/waterquest/app/MainActivity.kt"
           cp updates/app/src/main/java/com/waterquest/app/ReminderWorker.kt "$PROJECT_DIR/app/src/main/java/com/waterquest/app/ReminderWorker.kt"
           mkdir -p "$PROJECT_DIR/app/src/main/res/drawable"
+                    cp updates/app/src/main/res/drawable/water_mascot.png "$PROJECT_DIR/app/src/main/res/drawable/water_mascot.png"
           cp updates/app/src/main/res/drawable/water_mascot.png "$PROJECT_DIR/app/src/main/res/drawable/water_mascot.png"
           cd "$PROJECT_DIR"
 
