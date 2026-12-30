@@ -20,9 +20,13 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract project
-        run: |
-          mkdir source
-          unzip *.zip -d source
+  run: |
+    mkdir source
+    unzip *.zip -d source
+    echo "FILES IN ROOT:"
+    ls -la
+    echo "FILES IN UPDATES:"
+    find updates -maxdepth 5 -type f || true
 
       - name: Fix Activity inheritance & Build APK
         run: |
