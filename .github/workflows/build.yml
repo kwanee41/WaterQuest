@@ -25,55 +25,62 @@ jobs:
           mkdir -p source
           unzip -o WaterQuestAndroid_GitHubBuild.zip -d source
 
-      - name: Prepare and build APK
+      - name: Prepare app icons and build
         run: |
           set -e
 
-          PROJECT_DIR=$(dirname "$(find source -name "settings.gradle*" -type f | head -n 1)")
-          echo "Project: $PROJECT_DIR"
+          SETTINGS_FILE=$(find source -name "settings.gradle*" -type f | head -n 1)
 
-          if [ -z "$PROJECT_DIR" ] || [ ! -d "$PROJECT_DIR/app" ]; then
-            echo "ERROR: Android project not found"
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle not found"
             exit 1
           fi
 
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
           MAIN="$PROJECT_DIR/app/src/main"
+
+          echo "Project: $PROJECT_DIR"
+
+          test -s updates/app/src/main/AndroidManifest.xml
+          test -s updates/app/src/main/res/drawable/app_icon.png
+          test -s updates/app/src/main/res/drawable/water_mascot.png
 
           mkdir -p "$MAIN/res/drawable"
           mkdir -p "$MAIN/java/com/waterquest/app"
 
-          cp updates/app/src/main/res/drawable/water_mascot.png "$MAIN/res/drawable/water_mascot.png"
+          cp updates/app/src/main/AndroidManifest.xml "$MAIN/AndroidManifest.xml"
           cp updates/app/src/main/res/drawable/app_icon.png "$MAIN/res/drawable/app_icon.png"
+          cp updates/app/src/main/res/drawable/water_mascot.png "$MAIN/res/drawable/water_mascot.png"
+
           cp updates/app/src/main/java/com/waterquest/app/MainActivity.kt "$MAIN/java/com/waterquest/app/MainActivity.kt"
           cp updates/app/src/main/java/com/waterquest/app/ReminderWorker.kt "$MAIN/java/com/waterquest/app/ReminderWorker.kt"
 
           python3 - <<'PY'
           from pathlib import Path
 
-          manifest = Path("source/app/src/main/AndroidManifest.xml")
+          main = Path("source/app/src/main")
+          manifest = main / "AndroidManifest.xml"
           content = manifest.read_text(encoding="utf-8")
-          content = content.replace('android:icon="@drawable/water_mascot"', 'android:icon="@drawable/app_icon"')
-          content = content.replace('android:roundIcon="@drawable/water_mascot"', 'android:roundIcon="@drawable/app_icon"')
-          manifest.write_text(content, encoding="utf-8")
+
+          if '@drawable/app_icon' not in content:
+              raise SystemExit("ERROR: app_icon is not configured in AndroidManifest.xml")
+
+          activity = main / "java/com/waterquest/app/MainActivity.kt"
+          code = activity.read_text(encoding="utf-8")
+          code = code.replace(
+              "import androidx.activity.ComponentActivity",
+              "import android.app.Activity"
+          )
+          code = code.replace(
+              "class MainActivity : ComponentActivity()",
+              "class MainActivity : Activity()"
+          )
+          activity.write_text(code, encoding="utf-8")
+
+          print("Launcher icon configured: app_icon")
           PY
 
           cd "$PROJECT_DIR"
-
-          sed -i 's/import androidx.activity.ComponentActivity/import android.app.Activity/g' app/src/main/java/com/waterquest/app/MainActivity.kt
-          sed -i 's/class MainActivity : ComponentActivity()/class MainActivity : Activity()/g' app/src/main/java/com/waterquest/app/MainActivity.kt
-
-          cat << 'EOF2' > fix_jvm.gradle
-          allprojects {
-              tasks.configureEach { task ->
-                  if (task.class.name.contains("KotlinCompile")) {
-                      task.kotlinOptions {
-                          jvmTarget = "1.8"
-                      }
-                  }
-              }
-          }
-          EOF2
-
           gradle assembleDebug --init-script fix_jvm.gradle
 
       - uses: actions/upload-artifact@v7
