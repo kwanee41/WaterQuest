@@ -22,21 +22,22 @@ jobs:
         run: |
           mkdir source
           unzip *.zip -d source
-
       - name: Fix Activity inheritance & Build APK
         run: |
           PROJECT_DIR=$(dirname $(find source -name "settings.gradle*" | head -n 1))
           echo "Found project at: $PROJECT_DIR"
-                    mkdir -p "$PROJECT_DIR/app/src/main/java/com/waterquest/app"
+          mkdir -p "$PROJECT_DIR/app/src/main/java/com/waterquest/app"
           cp updates/app/src/main/java/com/waterquest/app/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/waterquest/app/MainActivity.kt"
           cp updates/app/src/main/java/com/waterquest/app/ReminderWorker.kt "$PROJECT_DIR/app/src/main/java/com/waterquest/app/ReminderWorker.kt"
+          mkdir -p "$PROJECT_DIR/app/src/main/res/drawable"
+          cp updates/app/src/main/res/drawable/water_mascot.png "$PROJECT_DIR/app/src/main/res/drawable/water_mascot.png"
           cd "$PROJECT_DIR"
-          
+
           # Заменяем ComponentActivity на стандартный android.app.Activity
           sed -i 's/import androidx.activity.ComponentActivity/import android.app.Activity/g' app/src/main/java/com/waterquest/app/MainActivity.kt
           sed -i 's/class MainActivity : ComponentActivity()/class MainActivity : Activity()/g' app/src/main/java/com/waterquest/app/MainActivity.kt
-          
-          cat << 'EOF' > fix_jvm.gradle
+
+          cat << 'EOF2' > fix_jvm.gradle
           allprojects {
               tasks.configureEach { task ->
                   if (task.class.name.contains("KotlinCompile")) {
@@ -46,10 +47,9 @@ jobs:
                   }
               }
           }
-          EOF
-          
-          gradle assembleDebug --init-script fix_jvm.gradle
+          EOF2
 
+          gradle assembleDebug --init-script fix_jvm.gradle
       - uses: actions/upload-artifact@v7
         with:
           name: WaterQuest-APK
