@@ -25,6 +25,8 @@ jobs:
       - name: Fix Activity inheritance & Build APK
         run: |
           PROJECT_DIR=$(dirname $(find source -name "settings.gradle*" | head -n 1))
+          cp updates/app/src/main/res/drawable/app_icon.png "$PROJECT_DIR/app/src/main/res/drawable/app_icon.png"
+cp updates/app/src/main/AndroidManifest.xml "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           echo "Found project at: $PROJECT_DIR"
           mkdir -p "$PROJECT_DIR/app/src/main/java/com/waterquest/app"
           cp updates/app/src/main/java/com/waterquest/app/MainActivity.kt "$PROJECT_DIR/app/src/main/java/com/waterquest/app/MainActivity.kt"
