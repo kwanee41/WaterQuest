@@ -2,6 +2,11 @@ package com.waterquest.app
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.WindowManager
+import android.widget.PopupWindow
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Canvas
@@ -62,6 +67,7 @@ class MainActivity : ComponentActivity() {
         oldLevel = levelFor(prefs.getInt("xp", 0))
         buildUi()
         render()
+        if (prefs.getBoolean("pillReminderEnabled", false)) PillReminderScheduler.scheduleNext(this)
         askNotificationPermission()
     }
 
@@ -144,7 +150,7 @@ class MainActivity : ComponentActivity() {
         val hero = card()
         hero.orientation = LinearLayout.HORIZONTAL
         hero.gravity = Gravity.CENTER_VERTICAL
-        hero.addView(DropMascot(), LinearLayout.LayoutParams(dp(100), dp(116)))
+        hero.addView(ImageView(this).apply { setImageResource(R.drawable.water_mascot); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(100), dp(116)))
         val heroText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -210,18 +216,18 @@ class MainActivity : ComponentActivity() {
         pillCard.gravity = Gravity.CENTER_VERTICAL
         val pillInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pillInfo.addView(TextView(this).apply {
-            text = "💊  Таблетки"
+            text = "💊  ${prefs.getString("pillName", "Таблетки")}"
             textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(0xFFF2F7FF.toInt())
         })
         pillInfo.addView(TextView(this).apply {
-            text = "Отдельный учёт, не смешивается с водой"
+            text = "${prefs.getString("pillDose", "Отдельный учёт")} · записей сегодня: $pills"
             textSize = 11f
             setTextColor(0xFFA9BBD6.toInt())
         })
         pillCard.addView(pillInfo, LinearLayout.LayoutParams(0, -2, 1f))
-        val pillBtn = actionButton("Добавить") { addPillRecord() }
+        val pillBtn = actionButton("Открыть") { showPillsScreen() }
         pillCard.addView(pillBtn, LinearLayout.LayoutParams(dp(104), dp(44)))
         root.addView(pillCard)
         root.addView(space(10))
@@ -281,8 +287,8 @@ class MainActivity : ComponentActivity() {
         val navItems = listOf(
             "⌂\nГлавная" to { Toast.makeText(this, "Ты на главной", Toast.LENGTH_SHORT).show() },
             "▥\nСтатистика" to { showStats() },
-            "⚡\nЗадания" to { android.app.AlertDialog.Builder(this).setTitle("Задания").setMessage("Выпей 2 л воды за день и получи +50 XP. Текущий прогресс: ${drank.coerceAtMost(2000)} / 2000 мл.").setPositiveButton("Понятно", null).show() },
-            "☺\nПрофиль" to { android.app.AlertDialog.Builder(this).setTitle("Профиль").setMessage("Уровень: ${levelFor(prefs.getInt("xp", 0))}\nОпыт: ${prefs.getInt("xp", 0)} XP\nВода сегодня: $drank мл\nЗаписи о таблетках: $pills").setPositiveButton("Закрыть", null).show() }
+            "⚡\nЗадания" to { android.app.AlertDialog.Builder(this).setTitle("Задания").setMessage("Выпей 2 л воды за день и получи +50 XP. Текущий прогресс: ${drank.coerceAtMost(2000)} / 2000 мл.").setPositiveButton("Понятно", null).show().also { themedDialog(it) } },
+            "☺\nПрофиль" to { android.app.AlertDialog.Builder(this).setTitle("Профиль").setMessage("Уровень: ${levelFor(prefs.getInt("xp", 0))}\nОпыт: ${prefs.getInt("xp", 0)} XP\nВода сегодня: $drank мл\nЗаписи о таблетках: $pills").setPositiveButton("Закрыть", null).show().also { themedDialog(it) } }
         )
         navItems.forEach { (label, action) ->
             val item = TextView(this).apply {
@@ -364,28 +370,137 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add("Настройки")
-        popup.menu.add("Напоминания")
-        popup.menu.add("Статистика за 7 дней")
-        popup.menu.add("Отметить таблетку")
-        popup.menu.add("Изменить дневную цель")
-        popup.menu.add("Отменить последнюю запись воды")
-        popup.menu.add(if (prefs.getBoolean("reminders", false)) "Выключить напоминания" else "Включить напоминания")
-        popup.setOnMenuItemClickListener {
-            when (it.title.toString()) {
-                "Настройки" -> settingsDialog()
-                "Напоминания" -> reminderSettings()
-                "Статистика за 7 дней" -> showStats()
-                "Отметить таблетку" -> addPillRecord()
-                "Изменить дневную цель" -> editGoal()
-                "Отменить последнюю запись воды" -> undoWater()
-                "Включить напоминания" -> reminderSettings()
-                "Выключить напоминания" -> disableReminders()
-            }
-            true
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(0xFF172A4A.toInt(), dp(20))
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            elevation = dp(18).toFloat()
         }
-        popup.show()
+        lateinit var popup: PopupWindow
+        val entries = listOf(
+            "⚙  Настройки" to { settingsDialog() },
+            "🔔  Напоминания о воде" to { reminderSettings() },
+            "💊  Таблетки и расписание" to { showPillsScreen() },
+            "▥  Статистика" to { showStats() },
+            "🎯  Изменить цель воды" to { editGoal() },
+            "↶  Отменить последнюю запись" to { undoWater() },
+            (if (prefs.getBoolean("reminders", false)) "🔕  Выключить напоминания" else "🔔  Включить напоминания") to { if (prefs.getBoolean("reminders", false)) disableReminders() else reminderSettings() }
+        )
+        entries.forEachIndexed { index, entry ->
+            val item = TextView(this).apply {
+                text = entry.first
+                textSize = 15f
+                setTextColor(0xFFEAF7FF.toInt())
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                background = roundedBg(if (index % 2 == 0) 0xFF203B62.toInt() else 0xFF1B3153.toInt(), dp(13))
+                setOnClickListener { popup.dismiss(); entry.second() }
+            }
+            panel.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+        }
+        popup = PopupWindow(panel, dp(300), -2, true).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = dp(20).toFloat()
+        }
+        popup.showAsDropDown(anchor, 0, dp(4), Gravity.START)
+    }
+
+    private fun themedDialog(dialog: android.app.AlertDialog) {
+        dialog.window?.setBackgroundDrawable(roundedBg(0xFF172A4A.toInt(), dp(20)))
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        dialog.window?.attributes = dialog.window?.attributes?.apply { dimAmount = .62f }
+        dialog.getButton(-1)?.setTextColor(0xFF55D5F5.toInt())
+        dialog.getButton(-2)?.setTextColor(0xFF9BC9E8.toInt())
+        dialog.getButton(-3)?.setTextColor(0xFF55D5F5.toInt())
+        dialog.findViewById<TextView>(android.R.id.message)?.setTextColor(0xFFEAF3FF.toInt())
+        val titleId = resources.getIdentifier("alertTitle", "id", "android")
+        if (titleId != 0) dialog.findViewById<TextView>(titleId)?.setTextColor(0xFF69DDF8.toInt())
+    }
+
+    private fun showPillsScreen() {
+        val dialog = Dialog(this)
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(0xFF101D38.toInt(), dp(24))
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+        page.addView(TextView(this).apply {
+            text = "💊  МОИ ТАБЛЕТКИ"
+            textSize = 21f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFF69DDF8.toInt())
+        })
+        page.addView(TextView(this).apply {
+            text = "Отдельное расписание и напоминания. Указывай только дозировку и время, назначенные врачом или указанные на упаковке."
+            textSize = 12f; setTextColor(0xFFA9BEDB.toInt()); setPadding(0, dp(8), 0, dp(14))
+        })
+        val name = EditText(this).apply {
+            hint = "Название препарата"; setSingleLine(true); setText(prefs.getString("pillName", ""))
+            setTextColor(0xFFF3F8FF.toInt()); setHintTextColor(0xFF91A9C8.toInt())
+            background = roundedBg(0xFF20395D.toInt(), dp(12)); setPadding(dp(13), dp(11), dp(13), dp(11))
+        }
+        page.addView(name, LinearLayout.LayoutParams(-1, dp(50)))
+        page.addView(space(8))
+        val dose = EditText(this).apply {
+            hint = "Дозировка (например, 1 таблетка)"; setSingleLine(true); setText(prefs.getString("pillDose", ""))
+            setTextColor(0xFFF3F8FF.toInt()); setHintTextColor(0xFF91A9C8.toInt())
+            background = roundedBg(0xFF20395D.toInt(), dp(12)); setPadding(dp(13), dp(11), dp(13), dp(11))
+        }
+        page.addView(dose, LinearLayout.LayoutParams(-1, dp(50)))
+        page.addView(space(12))
+        val timeLabel = TextView(this).apply {
+            textSize = 15f; setTextColor(0xFFEAF7FF.toInt()); gravity = Gravity.CENTER_VERTICAL
+            background = roundedBg(0xFF20395D.toInt(), dp(12)); setPadding(dp(13), dp(13), dp(13), dp(13))
+        }
+        var pillTime = prefs.getInt("pillTime", 9 * 60)
+        fun updateTime() { timeLabel.text = "⏰  Время напоминания: %02d:%02d".format(pillTime / 60, pillTime % 60) }
+        updateTime()
+        timeLabel.setOnClickListener {
+            TimePickerDialog(this, { _, h, m -> pillTime = h * 60 + m; updateTime() }, pillTime / 60, pillTime % 60, true).apply { show(); window?.setBackgroundDrawable(roundedBg(0xFF172A4A.toInt(), dp(18))) }
+        }
+        page.addView(timeLabel, LinearLayout.LayoutParams(-1, -2))
+        page.addView(space(8))
+        val enabled = CheckBox(this).apply {
+            text = "Ежедневное уведомление"; isChecked = prefs.getBoolean("pillReminderEnabled", false)
+            setTextColor(0xFFEAF7FF.toInt()); buttonTintList = android.content.res.ColorStateList.valueOf(0xFF48CFF1.toInt())
+        }
+        page.addView(enabled)
+        page.addView(TextView(this).apply {
+            text = "Сегодня отмечено: $pills приём(ов)"
+            textSize = 13f; setTextColor(0xFF8EDCF4.toInt()); setPadding(0, dp(5), 0, dp(12))
+        })
+        val save = actionButton("Сохранить расписание") {
+            val n = name.text.toString().trim(); val d = dose.text.toString().trim()
+            if (n.isEmpty() || d.isEmpty()) {
+                Toast.makeText(this, "Заполни название и дозировку", Toast.LENGTH_SHORT).show()
+            } else {
+                prefs.edit().putString("pillName", n).putString("pillDose", d).putInt("pillTime", pillTime)
+                    .putBoolean("pillReminderEnabled", enabled.isChecked).apply()
+                if (enabled.isChecked) PillReminderScheduler.scheduleNext(this) else WorkManager.getInstance(this).cancelUniqueWork("pill_daily_reminder")
+                Toast.makeText(this, "Расписание сохранено", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+        }
+        page.addView(save, LinearLayout.LayoutParams(-1, dp(50)))
+        page.addView(space(8))
+        val taken = TextView(this).apply {
+            text = "＋  Отметить приём"
+            gravity = Gravity.CENTER; textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(0xFFBCEEFF.toInt()); background = roundedBg(0xFF24466D.toInt(), dp(14)); setPadding(0, dp(14), 0, dp(14))
+            setOnClickListener { addPillRecord(); dialog.dismiss() }
+        }
+        page.addView(taken, LinearLayout.LayoutParams(-1, -2))
+        page.addView(space(8))
+        page.addView(TextView(this).apply {
+            text = "Закрыть"; gravity = Gravity.CENTER; setTextColor(0xFF91B8D8.toInt()); setPadding(0, dp(8), 0, dp(4))
+            setOnClickListener { dialog.dismiss() }
+        })
+        dialog.setContentView(page)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * .92f).toInt(), -2)
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * .92f).toInt(), -2)
     }
 
     private fun addWater(ml: Int) {
@@ -405,7 +520,7 @@ class MainActivity : ComponentActivity() {
                 val value = input.text.toString().toIntOrNull()
                 if (value != null && value in 1..3000) addWater(value)
                 else Toast.makeText(this, "Введи число от 1 до 3000", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Отмена", null).show()
+            }.setNegativeButton("Отмена", null).show().also { themedDialog(it) }
     }
 
 
@@ -416,7 +531,7 @@ class MainActivity : ComponentActivity() {
                 val value = input.text.toString().toIntOrNull()
                 if (value != null && value in 100..10000) { goal = value; prefs.edit().putInt("goal", goal).apply(); render() }
                 else Toast.makeText(this, "Введи число от 100 до 10 000", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Отмена", null).show()
+            }.setNegativeButton("Отмена", null).show().also { themedDialog(it) }
     }
 
     private fun undoWater() {
@@ -457,20 +572,32 @@ class MainActivity : ComponentActivity() {
         levelText.startAnimation(anim)
         android.app.AlertDialog.Builder(this).setTitle("🎉 Новый уровень!")
             .setMessage("Поздравляем! Теперь у тебя уровень $level. Продолжай своё водное приключение!")
-            .setPositiveButton("Ура!", null).show()
+            .setPositiveButton("Ура!", null).show().also { themedDialog(it) }
     }
 
     private fun settingsDialog() {
-        val options = arrayOf("Океанский синий (по умолчанию)", "Ночной фиолетовый", "Мятный", "Тёмный графит")
-        val colors = intArrayOf(0xFF101B35.toInt(), 0xFF241B3D.toInt(), 0xFF123B3A.toInt(), 0xFF20252D.toInt())
-        val selected = colors.indexOf(bgColor).coerceAtLeast(0)
-        android.app.AlertDialog.Builder(this).setTitle("Настройки · Цвет фона")
-            .setSingleChoiceItems(options, selected) { dialog, which ->
-                bgColor = colors[which]
-                prefs.edit().putInt("bgColor", bgColor).apply()
-                root.setBackgroundColor(bgColor)
-                dialog.dismiss()
-            }.setNegativeButton("Закрыть", null).show()
+        val dialog = Dialog(this)
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(0xFF101D38.toInt(), dp(22))
+            setPadding(dp(20), dp(20), dp(20), dp(18))
+        }
+        page.addView(TextView(this).apply { text = "⚙  НАСТРОЙКИ"; textSize = 21f; typeface = Typeface.DEFAULT_BOLD; setTextColor(0xFF69DDF8.toInt()) })
+        page.addView(TextView(this).apply { text = "Выбери цветовую тему приложения"; textSize = 13f; setTextColor(0xFFA9BEDB.toInt()); setPadding(0, dp(8), 0, dp(14)) })
+        val options = listOf("🌊  Океанский синий" to 0xFF101B35.toInt(), "🔮  Ночной фиолетовый" to 0xFF241B3D.toInt(), "🌿  Мятный" to 0xFF123B3A.toInt(), "🌑  Тёмный графит" to 0xFF20252D.toInt())
+        options.forEach { (label, color) ->
+            val item = TextView(this).apply {
+                text = label + if (bgColor == color) "   ✓" else ""
+                textSize = 15f; setTextColor(0xFFEAF7FF.toInt()); setPadding(dp(14), dp(14), dp(14), dp(14))
+                background = roundedBg(0xFF20395D.toInt(), dp(13))
+                setOnClickListener { bgColor = color; prefs.edit().putInt("bgColor", bgColor).apply(); root.setBackgroundColor(bgColor); window.statusBarColor = bgColor; window.navigationBarColor = bgColor; dialog.dismiss(); buildUi(); render() }
+            }
+            page.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+        }
+        page.addView(TextView(this).apply { text = "Закрыть"; gravity = Gravity.CENTER; setTextColor(0xFF91B8D8.toInt()); setPadding(0, dp(10), 0, 0); setOnClickListener { dialog.dismiss() } })
+        dialog.setContentView(page); dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.show(); dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * .9f).toInt(), -2)
     }
 
     private fun showStats() {
@@ -484,7 +611,7 @@ class MainActivity : ComponentActivity() {
             }
             if (pills > 0) append("\nЗаписи о таблетках сегодня: $pills")
         }
-        android.app.AlertDialog.Builder(this).setTitle("📊 Статистика").setMessage(lines).setPositiveButton("Закрыть", null).show()
+        android.app.AlertDialog.Builder(this).setTitle("📊 Статистика").setMessage(lines).setPositiveButton("Закрыть", null).show().also { themedDialog(it) }
     }
 
     private inner class WeekChart : View(this@MainActivity) {
@@ -528,7 +655,7 @@ class MainActivity : ComponentActivity() {
         android.app.AlertDialog.Builder(this).setTitle("Как часто напоминать?")
             .setSingleChoiceItems(choices, selected) { _, which -> selected = which }
             .setPositiveButton("Выбрать время") { _, _ -> interval = values[selected]; chooseTime(true) }
-            .setNegativeButton("Отмена", null).show()
+            .setNegativeButton("Отмена", null).show().also { themedDialog(it) }
     }
 
     private fun chooseTime(isStart: Boolean) {
@@ -537,7 +664,7 @@ class MainActivity : ComponentActivity() {
             val mins = hour * 60 + minute
             if (isStart) { start = mins; chooseTime(false) }
             else { end = mins; enableReminders() }
-        }, value / 60, value % 60, true).apply { setTitle(if (isStart) "Начало напоминаний" else "Конец напоминаний"); show() }
+        }, value / 60, value % 60, true).apply { setTitle(if (isStart) "Начало напоминаний" else "Конец напоминаний"); show(); window?.setBackgroundDrawable(roundedBg(0xFF172A4A.toInt(), dp(18))) }
     }
 
     private fun enableReminders() {
@@ -568,7 +695,7 @@ class MainActivity : ComponentActivity() {
                 .setMessage("Разреши уведомления для Water Quest в настройках Android, иначе напоминания не смогут появляться.")
                 .setPositiveButton("Открыть настройки") { _, _ ->
                     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")); startActivity(intent)
-                }.setNegativeButton("Позже", null).show()
+                }.setNegativeButton("Позже", null).show().also { themedDialog(it) }
         }
     }
 }
