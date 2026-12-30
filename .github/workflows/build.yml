@@ -7,19 +7,15 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-      - name: Setup Java
-        uses: actions/setup-java@v6
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 
@@ -28,43 +24,31 @@ jobs:
           set -e
           mkdir -p source
           unzip -o WaterQuestAndroid_GitHubBuild.zip -d source
-          echo "Repository files:"
-          find . -maxdepth 7 -type f | sort
 
-      - name: Find files and build APK
+      - name: Prepare and build APK
         run: |
           set -e
 
           PROJECT_DIR=$(dirname "$(find source -name "settings.gradle*" -type f | head -n 1)")
+          echo "Project: $PROJECT_DIR"
 
           if [ -z "$PROJECT_DIR" ] || [ ! -d "$PROJECT_DIR/app" ]; then
             echo "ERROR: Android project not found"
             exit 1
           fi
 
-          echo "Project: $PROJECT_DIR"
+          MAIN="$PROJECT_DIR/app/src/main"
 
-          UPDATE_MANIFEST=$(find . -type f -path "*/app/src/main/AndroidManifest.xml" ! -path "./source/*" | head -n 1)
+          mkdir -p "$MAIN/res/drawable"
+          mkdir -p "$MAIN/java/com/waterquest/app"
 
-          if [ -z "$UPDATE_MANIFEST" ]; then
-            echo "ERROR: Updated AndroidManifest.xml not found"
-            find . -name "AndroidManifest.xml" -print
-            exit 1
-          fi
+          cp updates/app/src/main/res/drawable/water_mascot.png "$MAIN/res/drawable/water_mascot.png"
+          cp updates/app/src/main/res/drawable/app_icon.png "$MAIN/res/drawable/app_icon.png"
+          cp updates/app/src/main/java/com/waterquest/app/MainActivity.kt "$MAIN/java/com/waterquest/app/MainActivity.kt"
+          cp updates/app/src/main/java/com/waterquest/app/ReminderWorker.kt "$MAIN/java/com/waterquest/app/ReminderWorker.kt"
 
-          UPDATE_MAIN=$(dirname "$UPDATE_MANIFEST")
-          UPDATE_ROOT=$(dirname "$(dirname "$(dirname "$UPDATE_MAIN")")")
-
-          echo "Update folder: $UPDATE_MAIN"
-
-          mkdir -p "$PROJECT_DIR/app/src/main/res/drawable"
-          mkdir -p "$PROJECT_DIR/app/src/main/java/com/waterquest/app"
-
-          cp "$UPDATE_MAIN/AndroidManifest.xml" "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          cp "$UPDATE_MAIN/res/drawable/water_mascot.png" "$PROJECT_DIR/app/src/main/res/drawable/water_mascot.png"
-          cp "$UPDATE_MAIN/res/drawable/app_icon.png" "$PROJECT_DIR/app/src/main/res/drawable/app_icon.png"
-          cp "$UPDATE_MAIN/java/com/waterquest/app/MainActivity.kt" "$PROJECT_DIR/app/src/main/java/com/waterquest/app/MainActivity.kt"
-          cp "$UPDATE_MAIN/java/com/waterquest/app/ReminderWorker.kt" "$PROJECT_DIR/app/src/main/java/com/waterquest/app/ReminderWorker.kt"
+          sed -i 's/android:icon="@drawable/water_mascot"/android:icon="@drawable/app_icon"/' "$MAIN/AndroidManifest.xml"
+          sed -i 's/android:roundIcon="@drawable/water_mascot"/android:roundIcon="@drawable/app_icon"/' "$MAIN/AndroidManifest.xml"
 
           cd "$PROJECT_DIR"
 
@@ -85,8 +69,7 @@ jobs:
 
           gradle assembleDebug --init-script fix_jvm.gradle
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
           name: WaterQuest-APK
           path: source/**/app/build/outputs/apk/debug/app-debug.apk
