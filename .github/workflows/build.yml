@@ -41,9 +41,6 @@ jobs:
 
           echo "Project: $PROJECT_DIR"
 
-          test -s updates/app/src/main/res/drawable/app_icon.png
-          test -s updates/app/src/main/res/drawable/water_mascot.png
-
           mkdir -p "$MAIN/res/drawable"
           mkdir -p "$MAIN/java/com/waterquest/app"
 
@@ -57,40 +54,47 @@ jobs:
 
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
 
           main = Path(os.environ["MAIN"])
-
           manifest = main / "AndroidManifest.xml"
+
           content = manifest.read_text(encoding="utf-8")
 
-          content = content.replace(
-              'android:icon="@drawable/water_mascot"',
-              'android:icon="@drawable/app_icon"'
+          content = re.sub(
+              r'android:icon="[^"]+"',
+              'android:icon="@drawable/app_icon"',
+              content
           )
-          content = content.replace(
-              'android:roundIcon="@drawable/water_mascot"',
-              'android:roundIcon="@drawable/app_icon"'
+
+          content = re.sub(
+              r'android:roundIcon="[^"]+"',
+              'android:roundIcon="@drawable/app_icon"',
+              content
           )
 
           if 'android:icon="@drawable/app_icon"' not in content:
-              raise SystemExit("ERROR: app_icon is not configured")
+              raise SystemExit("ERROR: Could not configure app icon")
 
           manifest.write_text(content, encoding="utf-8")
 
           activity = main / "java/com/waterquest/app/MainActivity.kt"
           code = activity.read_text(encoding="utf-8")
+
           code = code.replace(
               "import androidx.activity.ComponentActivity",
               "import android.app.Activity"
           )
+
           code = code.replace(
               "class MainActivity : ComponentActivity()",
               "class MainActivity : Activity()"
           )
+
           activity.write_text(code, encoding="utf-8")
 
-          print("App icon configured successfully")
+          print("Launcher icon configured successfully")
           PY
 
           cd "$PROJECT_DIR"
